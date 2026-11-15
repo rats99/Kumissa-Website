@@ -36,7 +36,7 @@ export function ProductCard({
             product.isNew && <span className="eyebrow absolute left-3 top-3 bg-paper px-2.5 py-1.5">New</span>
           )}
         </div>
-        <div className="mt-3.5 flex items-start justify-between gap-3">
+        <div className="mt-3.5 flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <h3 className="text-[0.9375rem] leading-snug">{product.name}</h3>
           <p className={cx("shrink-0 text-[0.9375rem]", soldOut && "text-stone")}>{formatMoney(product.price)}</p>
         </div>

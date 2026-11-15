@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import type { ProductColour } from "@/db/schema";
 import { cx } from "@/lib/format";
 import { CloseIcon, FilterIcon } from "./icons";
@@ -22,9 +22,12 @@ type Props = {
 export function ShopToolbar({ sizes, colours, sorts, resultCount }: Props) {
   const router = useRouter();
   const pathname = usePathname();
-  const params = useSearchParams();
+  const urlParams = useSearchParams();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  // Reflect a choice immediately, while the filtered results load.
+  const [optimistic, setOptimistic] = useOptimistic(urlParams.toString());
+  const params = new URLSearchParams(optimistic);
 
   const selected = {
     size: params.getAll("size"),
@@ -39,6 +42,7 @@ export function ShopToolbar({ sizes, colours, sorts, resultCount }: Props) {
   const navigate = (next: URLSearchParams) =>
     startTransition(() => {
       const query = next.toString();
+      setOptimistic(query);
       router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
     });
 

@@ -168,7 +168,6 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <div className="border border-line bg-bone/50 p-5 xl:sticky xl:top-8">
             <h2 className="eyebrow mb-4 text-stone">Fulfilment</h2>
             <OrderStatusForm
-              key={order.status}
               id={order.id}
               options={NEXT_STATUSES[order.status]}
               labels={STATUS_LABELS}

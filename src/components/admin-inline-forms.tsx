@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { quickStockAction, saveShippingMethodAction, setSiteImageAction, updateOrderStatusAction } from "@/app/actions/admin";
 import type { OrderStatus } from "@/db/schema";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Field, FormMessage, SubmitButton } from "./form-bits";
 
 /** Edit a product's available quantity straight from the product list. */
@@ -36,7 +36,17 @@ export function QuickStockForm({ id, stock, name }: { id: string; stock: number;
 export function OrderStatusForm({ id, options, labels, trackingNumber, paid }: { id: string; options: OrderStatus[]; labels: Record<string, string>; trackingNumber: string; paid: boolean }) {
   const [state, action] = useActionState(updateOrderStatusAction, null);
   const [status, setStatus] = useState<string>(options[0] ?? "");
-  if (options.length === 0) return <p className="text-sm text-stone">This order is closed; its status can no longer be changed.</p>;
+  // After an update the order has a new set of possible next steps.
+  const optionKey = options.join(",");
+  useEffect(() => setStatus(optionKey.split(",")[0] ?? ""), [optionKey]);
+  if (options.length === 0) {
+    return (
+      <div className="space-y-3">
+        <FormMessage state={state} />
+        <p className="text-sm text-stone">This order is closed; its status can no longer be changed.</p>
+      </div>
+    );
+  }
   const closing = status === "cancelled" || status === "refunded";
   return (
     <form action={action} className="space-y-4">
@@ -82,14 +92,14 @@ export function ShippingMethodForm({ method }: { method: { id: string; name: str
       <div className="md:col-span-4">
         <p className="eyebrow text-clay-700">{method.zoneLabel}</p>
       </div>
-      <Field label="Name" name="name" required defaultValue={method.name} />
-      <Field label="Price (GH₵)" name="price" required inputMode="decimal" defaultValue={method.price} />
-      <Field label="Delivery time" name="eta" defaultValue={method.eta} />
+      <Field id={`ship-${method.id}-name`} label="Name" name="name" required defaultValue={method.name} />
+      <Field id={`ship-${method.id}-price`} label="Price (GH₵)" name="price" required inputMode="decimal" defaultValue={method.price} />
+      <Field id={`ship-${method.id}-eta`} label="Delivery time" name="eta" defaultValue={method.eta} />
       <label className="flex h-12 items-center gap-2 text-sm">
         <input type="checkbox" name="isActive" value="1" defaultChecked={method.isActive} className="h-4 w-4 accent-indigo-800" />
         Offered
       </label>
-      <Field label="Note shown to customers" name="description" defaultValue={method.description} className="md:col-span-3" />
+      <Field id={`ship-${method.id}-description`} label="Note shown to customers" name="description" defaultValue={method.description} className="md:col-span-3" />
       <div className="flex items-center gap-3">
         <SubmitButton className="btn btn-outline btn-sm" pendingLabel="Saving…">
           Save
@@ -146,7 +156,7 @@ export function SiteImageForm({ slot, current }: { slot: string; current: { url:
         {busy ? "Uploading…" : url ? "Replace image" : "Upload image"}
       </label>
       <input ref={input} id={`upload-${slot}`} type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />
-      <Field label="Alt text" name="alt" defaultValue={current?.alt ?? ""} hint="Describe the image for screen readers and search engines." />
+      <Field id={`alt-${slot}`} label="Alt text" name="alt" defaultValue={current?.alt ?? ""} hint="Describe the image for screen readers and search engines." />
       {error && <p className="field-error">{error}</p>}
       <div className="flex items-center gap-3">
         <SubmitButton className="btn btn-primary btn-sm" disabled={!url || busy} pendingLabel="Saving…">

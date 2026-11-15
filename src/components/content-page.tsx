@@ -10,7 +10,7 @@ export function ContentPage({ eyebrow, title, intro, children, aside }: { eyebro
         {intro && <p className="mt-6 max-w-2xl text-[1.0625rem] leading-relaxed text-ink/80">{intro}</p>}
       </header>
       <div className="mt-12 grid gap-12 border-t border-line pt-12 lg:grid-cols-12 lg:gap-16">
-        <div className="prose-kumissa max-w-2xl text-[1.0125rem] leading-relaxed text-ink/85 lg:col-span-7">{children}</div>
+        <div className="prose-kumissa min-w-0 max-w-2xl text-[1.0125rem] leading-relaxed text-ink/85 lg:col-span-7">{children}</div>
         {aside && <aside className="lg:col-span-4 lg:col-start-9">{aside}</aside>}
       </div>
     </div>
