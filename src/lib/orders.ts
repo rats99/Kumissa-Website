@@ -169,8 +169,13 @@ export async function applyPaystackTransaction(transaction: PaystackTransaction)
       if (order.paymentStatus === "paid" || order.paymentStatus === "refunded") return { outcome: "already_paid" };
 
       if (transaction.status !== "success") {
-        if (transaction.status === "failed") {
+        // Declined, or the customer came back without paying: free the pieces
+        // straight away rather than waiting for the hold to lapse. Statuses
+        // that may still complete (e.g. a pending mobile-money prompt) keep it.
+        if (transaction.status === "failed" || transaction.status === "abandoned") {
           await releaseReservations(tx, order.id);
+        }
+        if (transaction.status === "failed") {
           if (order.paymentStatus !== "failed") {
             await tx.update(orders).set({ paymentStatus: "failed" }).where(eq(orders.id, order.id));
             await tx.insert(orderEvents).values({
