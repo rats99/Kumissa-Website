@@ -76,7 +76,7 @@ export async function createPendingOrder(cartId: string, customer: CheckoutCusto
         .where(eq(cartItems.cartId, cartId));
       if (lines.length === 0) throw new CheckoutError("Your bag is empty.");
       const inactive = lines.find((l) => !l.isActive);
-      if (inactive) throw new InsufficientStockError(inactive.productId, inactive.name, 0);
+      if (inactive) throw new InsufficientStockError(inactive.productId, inactive.name, inactive.size, 0);
 
       // A customer who comes back from the payment page and checks out again
       // must not be blocked by their own earlier hold.

@@ -6,29 +6,44 @@ import type { OrderStatus } from "@/db/schema";
 import { useEffect, useRef, useState } from "react";
 import { Field, FormMessage, SubmitButton } from "./form-bits";
 
-/** Edit a product's available quantity straight from the product list. */
-export function QuickStockForm({ id, stock, name }: { id: string; stock: number; name: string }) {
+/** Edit a product's pieces per size straight from the product list. */
+export function QuickStockForm({ id, name, sizeStock }: { id: string; name: string; sizeStock: { size: string; quantity: number }[] }) {
   const [state, action, pending] = useActionState(quickStockAction, null);
+  const [rows, setRows] = useState(sizeStock.map((r) => ({ size: r.size, quantity: String(r.quantity) })));
+  const total = rows.reduce((sum, r) => sum + (Number.parseInt(r.quantity, 10) || 0), 0);
   return (
-    <form action={action} className="flex items-center gap-2">
+    <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <input
-        type="number"
-        name="stock"
-        min={0}
-        step={1}
-        defaultValue={stock}
-        aria-label={`Available quantity for ${name}`}
-        className="h-10 w-20 border border-line bg-paper px-2 text-base focus:border-indigo-600 focus:outline-none"
-      />
-      <button type="submit" disabled={pending} className="eyebrow h-10 border border-line px-3 hover:border-ink disabled:opacity-50">
-        {pending ? "…" : "Set"}
-      </button>
-      {state && (
-        <span role="status" className={`text-sm ${state.ok ? "text-indigo-600" : "text-clay-700"}`}>
-          {state.message}
-        </span>
-      )}
+      <input type="hidden" name="sizeStock" value={JSON.stringify(rows.map((r) => ({ size: r.size, quantity: Number.parseInt(r.quantity, 10) || 0 })))} />
+      <div className="flex flex-wrap items-end gap-1.5">
+        {rows.map((row, i) => (
+          <label key={row.size} className="block text-center">
+            <span className="eyebrow block pb-1 text-[0.625rem] text-stone">{row.size}</span>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              inputMode="numeric"
+              value={row.quantity}
+              aria-label={`${name} — size ${row.size}`}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setRows((list) => list.map((r, j) => (j === i ? { ...r, quantity: e.target.value } : r)))}
+              className="h-10 w-12 border border-line bg-paper px-1 text-center text-base focus:border-indigo-600 focus:outline-none"
+            />
+          </label>
+        ))}
+        <button type="submit" disabled={pending} aria-label={`Save quantities for ${name}`} className="eyebrow h-10 border border-line px-3 hover:border-ink disabled:opacity-50">
+          {pending ? "…" : "Save"}
+        </button>
+      </div>
+      <p className="mt-1.5 text-xs text-stone">
+        Total <strong className="font-medium text-ink">{total}</strong>
+        {state && (
+          <span role="status" className={`ml-2 ${state.ok ? "text-indigo-600" : "text-clay-700"}`}>
+            {state.message}
+          </span>
+        )}
+      </p>
     </form>
   );
 }

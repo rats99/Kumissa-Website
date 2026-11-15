@@ -13,19 +13,25 @@ export function PurchasePanel({
   sizes,
   colours,
   available,
+  sizeStock,
 }: {
   productId: string;
   sizes: string[];
   colours: ProductColour[];
+  /** Total pieces available across all sizes. */
   available: number;
+  /** Pieces available in each size. */
+  sizeStock: Record<string, number>;
 }) {
   const { showCart } = useCart();
-  const [size, setSize] = useState<string | null>(sizes.length === 1 ? sizes[0] : null);
+  const inStock = sizes.filter((s) => (sizeStock[s] ?? 0) > 0);
+  const [size, setSize] = useState<string | null>(inStock.length === 1 ? inStock[0] : null);
   const [colour, setColour] = useState(colours[0]?.name ?? "");
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const soldOut = available <= 0;
+  const sizeLeft = size ? (sizeStock[size] ?? 0) : available;
 
   const add = () => {
     if (!size) {
@@ -72,33 +78,44 @@ export function PurchasePanel({
           </Link>
         </div>
         <div className="mt-3 grid grid-cols-5 gap-2">
-          {sizes.map((s) => (
-            <label key={s} className={cx("relative", soldOut ? "cursor-not-allowed" : "cursor-pointer")}>
-              <input
-                type="radio"
-                name="size"
-                value={s}
-                checked={size === s}
-                disabled={soldOut}
-                onChange={() => {
-                  setSize(s);
-                  setError(null);
-                }}
-                className="peer sr-only"
-              />
-              <span
-                className={cx(
-                  "flex h-12 items-center justify-center border text-sm transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500",
-                  soldOut
-                    ? "border-line text-stone/60 line-through"
-                    : "border-line hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-paper",
-                )}
-              >
-                {s}
-              </span>
-            </label>
-          ))}
+          {sizes.map((s) => {
+            const gone = (sizeStock[s] ?? 0) <= 0;
+            return (
+              <label key={s} className={cx("relative", gone ? "cursor-not-allowed" : "cursor-pointer")} title={gone ? `Size ${s} is sold out` : undefined}>
+                <input
+                  type="radio"
+                  name="size"
+                  value={s}
+                  checked={size === s}
+                  disabled={gone}
+                  aria-label={gone ? `${s}, sold out` : s}
+                  onChange={() => {
+                    setSize(s);
+                    setQuantity(1);
+                    setError(null);
+                  }}
+                  className="peer sr-only"
+                />
+                <span
+                  className={cx(
+                    "flex h-12 items-center justify-center border text-sm transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500",
+                    gone
+                      ? "border-line text-stone/60 line-through"
+                      : "border-line hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-paper",
+                  )}
+                >
+                  {s}
+                </span>
+              </label>
+            );
+          })}
         </div>
+        {size && !soldOut && sizeLeft <= 3 && (
+          <p className="eyebrow mt-3 text-clay-700" role="status">
+            {sizeLeft === 1 ? `Last one in size ${size}` : `Only ${sizeLeft} left in size ${size}`}
+          </p>
+        )}
+        {!soldOut && inStock.length < sizes.length && !size && <p className="mt-3 text-sm text-stone">Crossed-out sizes have sold out.</p>}
       </fieldset>
 
       {!soldOut && (
@@ -113,8 +130,8 @@ export function PurchasePanel({
             <button
               type="button"
               aria-label="Increase quantity"
-              disabled={quantity >= available}
-              onClick={() => setQuantity((q) => Math.min(available, q + 1))}
+              disabled={quantity >= sizeLeft}
+              onClick={() => setQuantity((q) => Math.min(sizeLeft, q + 1))}
               className="flex h-full w-11 items-center justify-center disabled:opacity-30"
             >
               <PlusIcon width={14} height={14} />

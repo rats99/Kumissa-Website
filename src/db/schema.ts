@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /**
  * Kumissa data model.
@@ -122,6 +122,8 @@ export const products = sqliteTable(
     isNew: integer("is_new", { mode: "boolean" }).notNull().default(false),
     /** Which illustrated plate to show until real photography is uploaded. */
     placeholderStyle: text("placeholder_style"),
+    /** Keep showing the illustration alongside uploaded photographs. */
+    showIllustration: integer("show_illustration", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -131,6 +133,23 @@ export const products = sqliteTable(
     // The database itself refuses to let stock go negative.
     check("products_stock_non_negative", sql`${t.stock} >= 0`),
   ],
+);
+
+/**
+ * Pieces on hand for each size of a product. `products.stock` is always the
+ * sum of these rows (2 × M + 2 × L → 4) and is kept in step by
+ * `src/lib/inventory.ts`.
+ */
+export const productStock = sqliteTable(
+  "product_stock",
+  {
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    size: text("size").notNull(),
+    quantity: integer("quantity").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.productId, t.size] }), check("product_stock_non_negative", sql`${t.quantity} >= 0`)],
 );
 
 export const productImages = sqliteTable(
@@ -155,7 +174,10 @@ export const stockMovements = sqliteTable(
     productId: text("product_id")
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
+    /** Size the change applied to. */
+    size: text("size"),
     delta: integer("delta").notNull(),
+    /** Total pieces of the product on hand after the change. */
     stockAfter: integer("stock_after").notNull(),
     reason: text("reason", { enum: ["initial", "sale", "admin_adjustment", "refund_restock"] }).notNull(),
     orderId: text("order_id"),
@@ -178,6 +200,7 @@ export const stockReservations = sqliteTable(
     productId: text("product_id")
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
+    size: text("size").notNull().default(""),
     quantity: integer("quantity").notNull(),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
   },

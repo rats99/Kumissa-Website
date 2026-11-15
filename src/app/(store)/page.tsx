@@ -22,7 +22,8 @@ export default async function HomePage() {
     getWishlistIds(await getOwner()),
   ]);
   const saved = new Set(savedIds);
-  const hero = featured.find((p) => p.available > 0) ?? all[0];
+  // Prefer a photographed piece so the caption matches the campaign image.
+  const hero = featured.find((p) => p.available > 0 && p.images.length > 0) ?? featured.find((p) => p.available > 0) ?? all[0];
   const inset = featured.find((p) => p.id !== hero?.id && p.available > 0) ?? all[1];
   const edit = featured.filter((p) => p.id !== hero?.id).slice(0, 4);
   const firstByCategory = new Map(categories.map((c) => [c.slug, all.find((p) => p.categorySlug === c.slug)]));

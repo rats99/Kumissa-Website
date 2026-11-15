@@ -1,8 +1,11 @@
+import { inArray } from "drizzle-orm";
 import Image from "next/image";
 import Link from "next/link";
 import { QuickStockForm } from "@/components/admin-inline-forms";
 import { PageHeader, StockBadge, Table, Tabs } from "@/components/admin-ui";
 import { ProductMedia } from "@/components/product-media";
+import { db } from "@/db";
+import { productStock } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { formatMoney } from "@/lib/money";
 import { listProducts } from "@/lib/products";
@@ -20,12 +23,13 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
     inactive: all.filter((p) => !p.isActive),
   };
   const rows = groups[filter as keyof typeof groups] ?? all;
+  const stockRows = rows.length ? await db.select().from(productStock).where(inArray(productStock.productId, rows.map((p) => p.id))) : [];
 
   return (
     <>
       <PageHeader
         title="Products"
-        description="Add, edit and remove products, and keep the available quantity of each edition up to date."
+        description="Add, edit and remove products. Type the pieces you have in each size and press Save — the total updates itself."
         action={
           <Link href="/admin/products/new" className="btn btn-primary btn-sm">
             Add product
@@ -56,7 +60,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           { key: "inactive", label: "Inactive", count: groups.inactive.length },
         ]}
       />
-      <Table head={["Product", "Category", "Price", "Stock level", "Available quantity", ""]} empty={rows.length === 0}>
+      <Table head={["Product", "Category", "Price", "Stock level", "Available per size", ""]} empty={rows.length === 0}>
         {rows.map((p) => (
           <tr key={p.id} className={p.isActive ? "" : "opacity-60"}>
             <td className="px-4 py-3">
@@ -83,7 +87,11 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
               {p.available !== p.stock && <span className="mt-1 block text-xs text-stone">{p.stock - p.available} held in checkout</span>}
             </td>
             <td className="px-4 py-3">
-              <QuickStockForm id={p.id} stock={p.stock} name={p.name} />
+              <QuickStockForm
+                id={p.id}
+                name={p.name}
+                sizeStock={p.sizes.map((size) => ({ size, quantity: stockRows.find((r) => r.productId === p.id && r.size === size)?.quantity ?? 0 }))}
+              />
               <span className="mt-1 block text-xs text-stone">Edition of {p.editionSize}</span>
             </td>
             <td className="px-4 py-3 text-right">

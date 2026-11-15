@@ -43,7 +43,7 @@ export default async function CartPage() {
       <div className="mt-10 grid gap-12 lg:grid-cols-12 lg:gap-16">
         <ul className="border-t border-line lg:col-span-7">
           {cart.lines.map((line) => {
-            const max = Math.max(line.quantity, line.product.available);
+            const max = Math.max(line.quantity, line.available);
             return (
               <li key={line.id} className="flex gap-5 border-b border-line py-6 md:gap-7">
                 <Link href={`/products/${line.product.slug}`} className="relative aspect-[4/5] w-24 shrink-0 overflow-hidden bg-sand md:w-32" aria-hidden tabIndex={-1}>
@@ -63,11 +63,11 @@ export default async function CartPage() {
                     {line.quantity > 1 && <> · {formatMoney(line.product.price)} each</>}
                   </p>
                   {line.issue === "sold_out" ? (
-                    <p className="eyebrow mt-2 text-clay-700">Sold out — please remove</p>
+                    <p className="eyebrow mt-2 text-clay-700">Size {line.size} sold out — please remove</p>
                   ) : line.issue === "reduced" ? (
-                    <p className="eyebrow mt-2 text-clay-700">Only {line.product.available} now available — please reduce</p>
+                    <p className="eyebrow mt-2 text-clay-700">Only {line.available} now available — please reduce</p>
                   ) : (
-                    line.product.available <= 3 && <p className="eyebrow mt-2 text-clay-700">{line.product.available === 1 ? "Last piece" : `Only ${line.product.available} left`}</p>
+                    line.available <= 3 && <p className="eyebrow mt-2 text-clay-700">{line.available === 1 ? `Last one in size ${line.size}` : `Only ${line.available} left in size ${line.size}`}</p>
                   )}
                   <div className="mt-auto pt-4">
                     <CartLineControls itemId={line.id} quantity={line.quantity} max={max} name={line.product.name} />

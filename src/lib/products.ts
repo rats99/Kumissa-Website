@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, like, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, productImages, products, type ProductColour } from "@/db/schema";
+import { getSizeAvailability } from "./inventory";
 
 /**
  * Pieces a customer can buy right now: stock on hand minus pieces currently
@@ -29,12 +30,15 @@ export type ProductSummary = {
   isNew: boolean;
   isActive: boolean;
   placeholderStyle: string | null;
+  showIllustration: boolean;
   categorySlug: string;
   categoryName: string;
   images: ProductImage[];
 };
 
 export type ProductDetail = ProductSummary & {
+  /** Pieces available right now in each size, e.g. { M: 2, L: 2 }. */
+  sizeStock: Record<string, number>;
   description: string;
   care: string;
   details: string;
@@ -59,6 +63,7 @@ const summaryColumns = {
   isNew: products.isNew,
   isActive: products.isActive,
   placeholderStyle: products.placeholderStyle,
+  showIllustration: products.showIllustration,
   categorySlug: categories.slug,
   categoryName: categories.name,
 };
@@ -130,7 +135,7 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
   }
   if (filters.sizes?.length) {
     where.push(
-      sql`EXISTS (SELECT 1 FROM json_each(${products.sizes}) WHERE json_each.value IN ${filters.sizes})`,
+      sql`EXISTS (SELECT 1 FROM product_stock ps WHERE ps.product_id = ${products.id} AND ps.quantity > 0 AND ps.size IN ${filters.sizes})`,
     );
   }
   if (filters.colours?.length) {
@@ -175,7 +180,9 @@ export async function getProductBySlug(slug: string, includeInactive = false): P
     .where(and(eq(products.slug, slug), includeInactive ? undefined : eq(products.isActive, true)))
     .limit(1);
   const [product] = await attachImages(rows);
-  return product ?? null;
+  if (!product) return null;
+  const sizeStock = (await getSizeAvailability([product.id])).get(product.id) ?? {};
+  return { ...product, sizeStock };
 }
 
 export async function getProductsByIds(ids: string[]): Promise<ProductSummary[]> {

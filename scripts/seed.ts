@@ -6,11 +6,15 @@
  *
  * Safe to run more than once: existing rows are left untouched.
  */
+import { randomBytes } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { eq, sql } from "drizzle-orm";
+import sharp from "sharp";
 import { hashPassword } from "../src/lib/password";
 import { client, db, schema } from "./db";
 
-const { categories, products, shippingMethods, stockMovements, users } = schema;
+const { categories, productImages, products, productStock, shippingMethods, siteImages, stockMovements, users } = schema;
 const cedis = (amount: number) => Math.round(amount * 100);
 
 const CATEGORIES = [
@@ -64,18 +68,63 @@ type Seed = {
   name: string; cat: string; code: string; style: string; price: number; colours: { name: string; hex: string }[];
   fabric: string; care: string; edition: number; stock: number; isNew?: boolean; featured?: boolean;
   description: string; details: string[]; sizes?: string[];
+  /** Photographs from scripts/seed-assets, shown before the illustration. */
+  photos?: { file: string; alt: string }[];
 };
+
+/** Kumissa's own reference photographs, used for the pieces they show and for the campaign slots. */
+const PHOTO = {
+  cobaltFront: "cobalt-jacket-bubble-skirt-front.webp",
+  cobaltSide: "cobalt-jacket-bubble-skirt-side.webp",
+  tieDyeSide: "tie-dye-draped-dress-side.webp",
+};
+
+const SITE_PHOTOS = [
+  { slot: "home-hero", file: PHOTO.cobaltFront, alt: "Model in a cobalt satin batwing jacket and an iridescent violet bubble skirt" },
+  { slot: "home-hero-inset", file: PHOTO.tieDyeSide, alt: "Model in a draped indigo tie-dye shirt dress, seen from the side" },
+  { slot: "home-story", file: PHOTO.cobaltSide, alt: "Side view of a cobalt batwing jacket worn with a bubble skirt" },
+];
+
+/** Spread a total across sizes, middle sizes first — e.g. 4 over XS–XL → M 1, S 1, L 1, XS 1. */
+function spreadStock(sizes: string[], total: number) {
+  const order = ["M", "S", "L", "XS", "XL"].filter((s) => sizes.includes(s));
+  const cycle = order.length ? order : sizes;
+  const quantities = Object.fromEntries(sizes.map((s) => [s, 0]));
+  for (let i = 0; i < total; i++) quantities[cycle[i % cycle.length]]++;
+  return sizes.map((size) => ({ size, quantity: quantities[size] }));
+}
+
+const uploadDir = process.env.UPLOAD_DIR ?? "./data/uploads";
+const stored = new Map<string, string>();
+
+/** Copies a seed photograph into the upload folder (once) and returns its /media URL. */
+async function storePhoto(file: string) {
+  const existing = stored.get(file);
+  if (existing) return existing;
+  const data = await sharp(path.join("scripts/seed-assets", file)).webp({ quality: 88 }).toBuffer();
+  const name = `${randomBytes(12).toString("hex")}.webp`;
+  await mkdir(uploadDir, { recursive: true });
+  await writeFile(path.join(uploadDir, name), data);
+  stored.set(file, `/media/${name}`);
+  return `/media/${name}`;
+}
 
 const PRODUCTS: Seed[] = [
   { name: "Ho Eyelet Maxi Dress", cat: "dresses", code: "DR", style: "dress-maxi", price: 2900, colours: [C.denim], fabric: "Deadstock indigo denim — 100% cotton", care: CARE.cotton, edition: 10, stock: 6, isNew: true, featured: true,
     description: "A sleeveless denim dress with a sculpted bodice and a skirt that sweeps to the floor. Contrast topstitching follows every panel, and polished eyelets are set by hand through the hem.",
     details: ["Fitted, panelled bodice with a sweetheart seam", "Two-way zip at centre front", "Side seam pockets", "Full-length, flared skirt", "Hand-set metal eyelets"] },
   { name: "Dodowa Batwing Jacket", cat: "outerwear", code: "OW", style: "top-batwing", price: 2250, colours: [C.cobalt], fabric: "Deadstock duchess satin — 100% polyester", care: CARE.silk, edition: 8, stock: 4, isNew: true, featured: true,
+    photos: [{ file: PHOTO.cobaltFront, alt: "Dodowa Batwing Jacket in cobalt satin, front view, worn with the Legon Bubble Skirt" }, { file: PHOTO.cobaltSide, alt: "Dodowa Batwing Jacket in cobalt satin, side view showing the batwing sleeve" }],
     description: "A cropped zip jacket with a deep batwing sleeve that falls like a cape and gathers into a narrow cuff. In a cobalt satin with real weight and a quiet shine.",
     details: ["Stand collar with a two-way zip", "Batwing sleeve gathered into an elasticated cuff", "Elasticated hem, cropped at the waist", "Unlined"] },
   { name: "Legon Bubble Skirt", cat: "skirts", code: "SK", style: "skirt-bubble", price: 1450, colours: [C.violet], fabric: "Deadstock two-tone jacquard — 62% polyester, 38% viscose", care: CARE.suiting, edition: 8, stock: 5, isNew: true,
+    photos: [{ file: PHOTO.cobaltSide, alt: "Legon Bubble Skirt in midnight violet jacquard, side view" }, { file: PHOTO.cobaltFront, alt: "Legon Bubble Skirt in midnight violet jacquard, front view, worn with the Dodowa Batwing Jacket" }],
     description: "A short bubble skirt set into a deep, shaped yoke. The jacquard shifts between blue and violet as it moves; there were eleven metres of it.",
     details: ["Deep V-shaped yoke at the waist", "Gathered bubble hem, fully lined", "Concealed back zip", "Sits above the knee"] },
+  { name: "Anloga Draped Shirt Dress", cat: "dresses", code: "DR", style: "dress-drape", price: 2700, colours: [{ name: "Indigo Tie-Dye", hex: "#2740B8" }], fabric: "Deadstock hand-dyed viscose crepe — 100% viscose", care: CARE.viscose, edition: 7, stock: 4, isNew: true, featured: true,
+    photos: [{ file: PHOTO.tieDyeSide, alt: "Anloga Draped Shirt Dress in indigo tie-dye, side view showing the drape and split hem" }],
+    description: "A shirt dress that turns into a drape. A collared, button-front bodice with ruched sleeves falls into a gathered skirt that wraps the hip and opens at the hem, with a pale eyelet panel at the waist.",
+    details: ["Shirt collar and button front", "Ruched short sleeve", "Contrast broderie panel at the waist", "Draped, asymmetric skirt with a side split", "The dye pattern differs slightly on every piece"] },
   { name: "Kpando Waistcoat & Palazzo Set", cat: "sets", code: "ST", style: "set-palazzo", price: 2850, colours: [C.terracotta, C.denim], fabric: "Deadstock linen — 100% linen", care: CARE.linen, edition: 8, stock: 5, featured: true,
     description: "A close-cut waistcoat with a peplum back and a palazzo trouser with a very full, floor-length leg. Cut from a single lot of washed linen.",
     details: ["Set of two: waistcoat and trouser", "Waistcoat with V neck and peplum back", "High-rise trouser with an extra-wide leg", "Side seam pockets"] },
@@ -196,6 +245,7 @@ async function main() {
       counters[p.code] = (counters[p.code] ?? 0) + 1;
       // New arrivals get the most recent dates so "Newest" sorting is meaningful.
       const createdAt = new Date(now - (p.isNew ? i : 60 + i) * 86_400_000);
+      const sizeStock = spreadStock(p.sizes ?? SIZES, p.stock);
       const [row] = await db
         .insert(products)
         .values({
@@ -215,10 +265,24 @@ async function main() {
           isNew: !!p.isNew,
           isFeatured: !!p.featured,
           placeholderStyle: p.style,
+          // Photographed pieces keep their illustration in the gallery as well.
+          showIllustration: !!p.photos,
           createdAt,
         })
         .returning({ id: products.id });
-      await db.insert(stockMovements).values({ productId: row.id, delta: p.stock, stockAfter: p.stock, reason: "initial", createdAt });
+      await db.insert(productStock).values(sizeStock.map((s) => ({ productId: row.id, ...s })));
+      const initial = sizeStock.filter((s) => s.quantity > 0);
+      if (initial.length) {
+        await db.insert(stockMovements).values(
+          initial.map((s) => ({ productId: row.id, size: s.size, delta: s.quantity, stockAfter: p.stock, reason: "initial" as const, createdAt })),
+        );
+      }
+      for (const [position, photo] of (p.photos ?? []).entries()) {
+        await db.insert(productImages).values({ productId: row.id, url: await storePhoto(photo.file), alt: photo.alt, position });
+      }
+    }
+    for (const photo of SITE_PHOTOS) {
+      await db.insert(siteImages).values({ slot: photo.slot, url: await storePhoto(photo.file), alt: photo.alt }).onConflictDoNothing();
     }
     console.log(`✓ ${PRODUCTS.length} demo products`);
   }

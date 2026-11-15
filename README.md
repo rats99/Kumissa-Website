@@ -16,7 +16,7 @@ npm run setup
 npm run dev
 ```
 
-`npm run setup` creates the database, the shipping methods, an admin account and 28 placeholder products.
+`npm run setup` creates the database, the shipping methods, an admin account and 29 placeholder products.
 The site is then at <http://localhost:3000> and the admin at <http://localhost:3000/admin>.
 
 Development admin login: `admin@kumissa.com` / `kumissa-admin` (set `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`
@@ -82,19 +82,19 @@ tests/e2e.cjs       end-to-end test of the whole journey
 
 ### Inventory
 
-Each product has one number, **Available quantity** — the pieces on hand. It is set in the admin and only ever changes in
-`src/lib/inventory.ts`:
+Stock is counted **per size**. In the admin you type how many pieces you have in each size; the product's total is the
+sum (2 × M + 2 × L shows as “Available: 4 pieces”). It only ever changes in `src/lib/inventory.ts`:
 
-- Adding to the cart and starting checkout both check availability on the server.
+- **Entering stock** — Admin → Products shows a small box per size for every product: type the numbers and press Save.
+  The same table (with add/remove size and XS–XL / UK 6–16 / One size presets) is on each product's edit page.
+- Adding to the cart and starting checkout both check that size's availability on the server.
 - When a customer continues to payment, their pieces are **held** for 30 minutes (`RESERVATION_MINUTES`) so nobody else
   can buy them mid-payment. Holds are released immediately if the payment fails or is cancelled.
-- When Paystack confirms the payment, the quantity is reduced **in the same database transaction** that marks the
-  order paid. At zero the product shows *Out of stock* and offers *Request this design*.
-- The database itself refuses a negative quantity, and every change is logged (visible as “Stock history” on the
-  product's admin page).
-
-Stock is tracked per product (the edition), with the size chosen at purchase — matching how the admin enters
-“Available quantity: 8”. If Kumissa later wants a separate count per size, that is an extension of the same module.
+- When Paystack confirms the payment, that size's quantity is reduced **in the same database transaction** that marks
+  the order paid. A size at zero is crossed out; when every size is at zero the product shows *Out of stock* and offers
+  *Request this design*.
+- The database itself refuses a negative quantity, and every change is logged per size (visible as “Stock history” on
+  the product's admin page).
 
 ### Payment flow
 
@@ -111,10 +111,11 @@ itself is refunded from the Paystack dashboard.
 
 ### Replacing the placeholders
 
-- **Products** — Admin → Products. Edit or delete the 28 demo pieces, or start clean with `npm run db:reset` followed by
+- **Products** — Admin → Products. Edit or delete the 29 demo pieces, or start clean with `npm run db:reset` followed by
   `npm run db:migrate && npm run db:seed -- --no-demo`.
 - **Product photographs** — upload on each product (portrait, ideally 4:5). Until a product has a photo it shows an
-  illustrated plate; the plate disappears as soon as an image is uploaded.
+  illustrated plate. Tick “Show the illustration as well as photographs” to keep the drawing in the gallery after the photos.
+  Three of Kumissa's reference photographs are seeded from `scripts/seed-assets/`.
 - **Campaign imagery** (home hero, About page) — Admin → Imagery.
 - **Shipping rates** — Admin → Shipping. The storefront's shipping page and checkout read the same table.
 - **Contact details** — `src/lib/site.ts`. **Policies** (returns, privacy, terms) are sensible drafts in

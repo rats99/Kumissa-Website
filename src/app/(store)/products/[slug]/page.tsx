@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronIcon } from "@/components/icons";
 import { ProductCard } from "@/components/product-card";
-import { ProductMedia, mediaCount } from "@/components/product-media";
+import { ProductMedia, isIllustration, mediaCount } from "@/components/product-media";
 import { PurchasePanel } from "@/components/purchase-panel";
 import { RequestDesign } from "@/components/request-design";
 import { WishlistButton } from "@/components/wishlist-button";
@@ -107,17 +107,23 @@ export default async function ProductPage({ params }: Props) {
         <div className="lg:col-span-7">
           <ul className="no-scrollbar flex snap-x snap-mandatory gap-1 overflow-x-auto lg:grid lg:grid-cols-2 lg:gap-3 lg:overflow-visible" aria-label="Product images">
             {Array.from({ length: frames }, (_, i) => (
-              <li key={i} className={cx("relative aspect-[4/5] w-[86vw] shrink-0 snap-center overflow-hidden bg-sand first:ml-0 lg:w-auto", frames === 1 && "w-full lg:col-span-2", frames > 1 && i === 0 && frames % 2 === 1 && hasPhotos && "lg:col-span-2")}>
+              <li key={i} className={cx("relative aspect-[4/5] w-[86vw] shrink-0 snap-center overflow-hidden bg-sand lg:w-auto", frames === 1 && "w-full")}>
                 <ProductMedia
                   product={product}
                   index={i}
                   priority={i === 0}
                   sizes="(min-width: 1024px) 30vw, 86vw"
-                  label={hasPhotos ? undefined : ["Front — photography to follow", "Detail — photography to follow", `Fabric — ${product.colours[0]?.name ?? ""}`][i]}
+                  label={
+                    !isIllustration(product, i)
+                      ? undefined
+                      : hasPhotos
+                        ? ["Illustration", `Fabric — ${product.colours[0]?.name ?? ""}`][i - product.images.length]
+                        : ["Front — photography to follow", "Detail — photography to follow", `Fabric — ${product.colours[0]?.name ?? ""}`][i]
+                  }
                 />
               </li>
             ))}
-            {!hasPhotos && (
+            {frames % 2 === 1 && (
               <li className="hidden aspect-[4/5] flex-col justify-between bg-clay-600 p-8 text-paper lg:flex xl:p-10">
                 <p className="eyebrow text-paper/70">Edition note</p>
                 <p className="display text-[clamp(1.75rem,2.6vw,2.75rem)] leading-[1.08]">
@@ -164,7 +170,7 @@ export default async function ProductPage({ params }: Props) {
             <p className="mt-6 text-[1.0625rem] leading-relaxed text-ink/85">{product.description}</p>
 
             <div className="mt-8">
-              <PurchasePanel productId={product.id} sizes={product.sizes} colours={product.colours} available={product.available} />
+              <PurchasePanel productId={product.id} sizes={product.sizes} colours={product.colours} available={product.available} sizeStock={product.sizeStock} />
             </div>
 
             {soldOut && (

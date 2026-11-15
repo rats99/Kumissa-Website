@@ -21,18 +21,18 @@ export default async function NewProductPage() {
           description: "",
           price: "",
           categoryId: "",
-          sizes: ["XS", "S", "M", "L", "XL"],
+          sizeStock: ["XS", "S", "M", "L", "XL"].map((size) => ({ size, quantity: 0 })),
           colours: [],
           fabric: "",
           care: "",
           details: "",
-          stock: 0,
           editionSize: null,
           placeholderStyle: "",
           images: [],
           isActive: true,
           isFeatured: false,
           isNew: true,
+          showIllustration: false,
         }}
       />
     </>

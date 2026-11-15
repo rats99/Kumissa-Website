@@ -3,8 +3,8 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { cartItems, carts, products, wishlistItems } from "@/db/schema";
 import type { Owner } from "./guest";
-import { getAvailable } from "./inventory";
-import { availableSql, getProductsByIds, type ProductSummary } from "./products";
+import { getAvailable, getSizeAvailability } from "./inventory";
+import { getProductsByIds, type ProductSummary } from "./products";
 
 export type CartLine = {
   id: string;
@@ -14,6 +14,8 @@ export type CartLine = {
   quantity: number;
   product: ProductSummary;
   lineTotal: number;
+  /** Pieces of this size that can be bought right now. */
+  available: number;
   /** Set when the cart asks for more than can currently be bought. */
   issue: "sold_out" | "reduced" | null;
 };
@@ -48,15 +50,18 @@ export async function getCart(owner: Owner | null): Promise<Cart> {
   const productList = await getProductsByIds([...new Set(items.map((i) => i.productId))]);
   const byId = new Map(productList.map((p) => [p.id, p]));
 
-  // Stock is shared across sizes/colours of a product, so allocate it line by line.
-  const remaining = new Map(productList.map((p) => [p.id, p.available]));
+  // Stock is counted per size and shared by that size's colours, so allocate it line by line.
+  const bySize = await getSizeAvailability(productList.map((p) => p.id));
+  const remaining = new Map<string, number>();
   const lines: CartLine[] = [];
   for (const item of items) {
     const product = byId.get(item.productId);
     if (!product) continue; // product was deactivated or deleted
-    const left = remaining.get(product.id) ?? 0;
+    const key = `${product.id}\u0000${item.size}`;
+    const available = bySize.get(product.id)?.[item.size] ?? 0;
+    const left = remaining.get(key) ?? available;
     const issue = left <= 0 ? "sold_out" : left < item.quantity ? "reduced" : null;
-    remaining.set(product.id, Math.max(0, left - item.quantity));
+    remaining.set(key, Math.max(0, left - item.quantity));
     lines.push({
       id: item.id,
       productId: item.productId,
@@ -65,6 +70,7 @@ export async function getCart(owner: Owner | null): Promise<Cart> {
       quantity: item.quantity,
       product,
       lineTotal: product.price * item.quantity,
+      available: left,
       issue,
     });
   }
@@ -90,12 +96,12 @@ export async function getCartCount(owner: Owner | null): Promise<number> {
 
 export type CartResult = { ok: true } | { ok: false; error: string };
 
-/** How many of this product are already in the cart (across all sizes). */
-async function quantityInCart(cartId: string, productId: string, exceptItemId?: string) {
+/** How many of this product and size are already in the cart (across colours). */
+async function quantityInCart(cartId: string, productId: string, size: string, exceptItemId?: string) {
   const rows = await db
     .select({ id: cartItems.id, quantity: cartItems.quantity })
     .from(cartItems)
-    .where(and(eq(cartItems.cartId, cartId), eq(cartItems.productId, productId)));
+    .where(and(eq(cartItems.cartId, cartId), eq(cartItems.productId, productId), eq(cartItems.size, size)));
   return rows.filter((r) => r.id !== exceptItemId).reduce((sum, r) => sum + r.quantity, 0);
 }
 
@@ -104,24 +110,25 @@ export async function addToCart(
   input: { productId: string; size: string; colour: string; quantity: number },
 ): Promise<CartResult> {
   const [product] = await db
-    .select({ id: products.id, sizes: products.sizes, colours: products.colours, isActive: products.isActive, available: availableSql })
+    .select({ id: products.id, sizes: products.sizes, colours: products.colours, isActive: products.isActive })
     .from(products)
     .where(eq(products.id, input.productId));
   if (!product || !product.isActive) return { ok: false, error: "This piece is no longer available." };
   if (!product.sizes.includes(input.size)) return { ok: false, error: "Please select a size." };
   if (!product.colours.some((c) => c.name === input.colour)) return { ok: false, error: "Please select a colour." };
-  if (product.available <= 0) return { ok: false, error: "This piece has sold out." };
+  const { available } = await getAvailable(db, product.id, input.size);
+  if (available <= 0) return { ok: false, error: `Size ${input.size} has sold out.` };
 
   const cartId = await getOrCreateCartId(owner);
-  const already = await quantityInCart(cartId, product.id);
-  if (already + input.quantity > product.available) {
-    const left = product.available - already;
+  const already = await quantityInCart(cartId, product.id, input.size);
+  if (already + input.quantity > available) {
+    const left = available - already;
     return {
       ok: false,
       error:
         left <= 0
-          ? `You already have the last ${already === 1 ? "piece" : `${already} pieces`} in your bag.`
-          : `Only ${left} more ${left === 1 ? "piece is" : "pieces are"} available.`,
+          ? `You already have the last ${already === 1 ? "piece" : `${already} pieces`} in size ${input.size} in your bag.`
+          : `Only ${left} more in size ${input.size} ${left === 1 ? "is" : "are"} available.`,
     };
   }
   await db
@@ -144,8 +151,8 @@ export async function updateCartItem(owner: Owner, itemId: string, quantity: num
     await db.delete(cartItems).where(eq(cartItems.id, item.id));
     return { ok: true };
   }
-  const { available } = await getAvailable(db, item.productId);
-  const others = await quantityInCart(cartId, item.productId, item.id);
+  const { available } = await getAvailable(db, item.productId, item.size);
+  const others = await quantityInCart(cartId, item.productId, item.size, item.id);
   const max = available - others;
   if (quantity > max) {
     if (max > 0) await db.update(cartItems).set({ quantity: max }).where(eq(cartItems.id, item.id));

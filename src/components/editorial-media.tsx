@@ -23,5 +23,5 @@ export async function EditorialMedia({
 }) {
   const image = (await getSiteImages()).get(slot);
   if (!image) return <>{fallback}</>;
-  return <Image src={image.url} alt={image.alt} fill sizes={sizes} priority={priority} quality={85} className="h-full w-full object-cover" />;
+  return <Image src={image.url} alt={image.alt} fill sizes={sizes} priority={priority} quality={85} className="h-full w-full object-cover object-top" />;
 }

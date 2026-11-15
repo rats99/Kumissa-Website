@@ -7,20 +7,32 @@ export type MediaProduct = {
   images: { url: string; alt: string }[];
   colours: ProductColour[];
   placeholderStyle: string | null;
+  showIllustration?: boolean;
   categorySlug: string;
 };
 
-const VIEWS = ["front", "detail", "swatch"] as const;
+type View = "front" | "detail" | "swatch";
 
-/** How many gallery frames a product has: its photos, or three illustrated plates. */
+/** Illustrated frames shown after any photographs. */
+function plateViews(product: MediaProduct): View[] {
+  if (product.images.length === 0) return ["front", "detail", "swatch"];
+  return product.showIllustration ? ["front", "swatch"] : [];
+}
+
+/** How many gallery frames a product has: its photographs, then its illustrations. */
 export function mediaCount(product: MediaProduct) {
-  return product.images.length || VIEWS.length;
+  return product.images.length + plateViews(product).length;
+}
+
+/** Whether a given frame is an illustration rather than a photograph. */
+export function isIllustration(product: MediaProduct, index: number) {
+  return index >= product.images.length;
 }
 
 /**
- * One frame of a product's imagery. Shows the uploaded photograph when there
- * is one, otherwise the illustrated plate — so replacing placeholders is
- * simply a matter of uploading images in the admin.
+ * One frame of a product's imagery: uploaded photographs first, then the
+ * illustrated plates. A product with no photographs shows plates only, so
+ * replacing placeholders is simply a matter of uploading images in the admin.
  */
 export function ProductMedia({
   product,
@@ -55,8 +67,8 @@ export function ProductMedia({
       />
     );
   }
-  if (product.images.length > 0) return null;
-  const view = VIEWS[index % VIEWS.length];
+  const view = plateViews(product)[index - product.images.length];
+  if (!view) return null;
   return (
     <Plate
       style={product.placeholderStyle ?? defaultStyleForCategory(product.categorySlug)}
@@ -65,7 +77,7 @@ export function ProductMedia({
       view={view}
       label={label}
       className={className}
-      title={`${product.name} — ${view === "front" ? "illustration" : view === "detail" ? "detail illustration" : "fabric colour"}; photography to follow`}
+      title={`${product.name} — ${view === "front" ? "illustration" : view === "detail" ? "detail illustration" : "fabric colour"}`}
     />
   );
 }

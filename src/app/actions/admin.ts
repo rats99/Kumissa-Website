@@ -8,7 +8,7 @@ import { db } from "@/db";
 import { categories, designRequests, ORDER_STATUSES, productImages, products, shippingMethods, siteImages } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { IMAGE_SLOTS } from "@/lib/imagery-slots";
-import { setStock } from "@/lib/inventory";
+import { setSizeStock } from "@/lib/inventory";
 import { parseMoney } from "@/lib/money";
 import { updateOrderStatus } from "@/lib/orders";
 import { slugify } from "@/lib/products";
@@ -36,19 +36,25 @@ const productSchema = z.object({
   description: z.string().trim().min(10, "Write a short description.").max(4000),
   price: z.string().trim().min(1, "Enter a price."),
   categoryId: z.string().uuid("Choose a category."),
-  sizes: z.string().trim().min(1, "Add at least one size."),
+  /** JSON: [{ size: "M", quantity: 2 }, …] — the available pieces in each size. */
+  sizeStock: z.string(),
   colours: z.string(),
   fabric: z.string().trim().max(300),
   care: z.string().trim().max(600),
   details: z.string().trim().max(3000),
-  stock: intField("Available quantity"),
   editionSize: z.string().trim(),
   placeholderStyle: z.string().trim().max(40),
   images: z.string(),
   isActive: z.string().optional(),
   isFeatured: z.string().optional(),
   isNew: z.string().optional(),
+  showIllustration: z.string().optional(),
 });
+
+const sizeStockSchema = z
+  .array(z.object({ size: z.string().trim().min(1).max(20), quantity: z.number().int().min(0).max(100000) }))
+  .min(1)
+  .max(20);
 
 export async function saveProductAction(_: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
@@ -64,8 +70,12 @@ export async function saveProductAction(_: FormState, formData: FormData): Promi
   const price = parseMoney(data.price);
   if (price == null || price <= 0) errors.price = "Enter a price in cedis, e.g. 2500.";
 
-  const sizes = [...new Set(data.sizes.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 20);
-  if (sizes.length === 0) errors.sizes = "Add at least one size.";
+  const sizeStock = sizeStockSchema.safeParse(safeJson(data.sizeStock));
+  const sizeRows = sizeStock.success ? sizeStock.data : [];
+  if (!sizeStock.success) errors.sizeStock = "Add at least one size, each with a whole-number quantity.";
+  else if (new Set(sizeRows.map((r) => r.size.toLowerCase())).size !== sizeRows.length) errors.sizeStock = "Each size can only be listed once.";
+  const sizes = sizeRows.map((r) => r.size);
+  const stock = sizeRows.reduce((sum, r) => sum + r.quantity, 0);
 
   const colours = z.array(z.object({ name: z.string().trim().min(1).max(40), hex })).max(8).safeParse(safeJson(data.colours));
   if (!colours.success || colours.data.length === 0) errors.colours = "Add at least one colour with a name.";
@@ -73,7 +83,7 @@ export async function saveProductAction(_: FormState, formData: FormData): Promi
   const images = z.array(z.object({ url: z.string().refine(isStoredImageUrl), alt: z.string().trim().max(200) })).max(12).safeParse(safeJson(data.images));
   if (!images.success) errors.images = "One of the images could not be saved. Remove it and upload again.";
 
-  const editionSize = data.editionSize === "" ? data.stock : Number(data.editionSize);
+  const editionSize = data.editionSize === "" ? stock : Number(data.editionSize);
   if (!Number.isInteger(editionSize) || editionSize < 0) errors.editionSize = "Edition size must be a whole number.";
 
   const [category] = await db.select({ id: categories.id }).from(categories).where(eq(categories.id, data.categoryId));
@@ -101,11 +111,12 @@ export async function saveProductAction(_: FormState, formData: FormData): Promi
     fabric: data.fabric,
     care: data.care,
     details: data.details,
-    editionSize: Math.max(editionSize, data.stock),
+    editionSize: Math.max(editionSize, stock),
     placeholderStyle: data.placeholderStyle || null,
     isActive: !!data.isActive,
     isFeatured: !!data.isFeatured,
     isNew: !!data.isNew,
+    showIllustration: !!data.showIllustration,
   };
 
   let removed: string[] = [];
@@ -115,7 +126,7 @@ export async function saveProductAction(_: FormState, formData: FormData): Promi
       if (pid) {
         const updated = await tx.update(products).set(values).where(eq(products.id, pid)).returning({ id: products.id });
         if (updated.length === 0) throw new Error("Product not found.");
-        await setStock(tx, pid, data.stock, "admin_adjustment");
+        await setSizeStock(tx, pid, sizeRows, "admin_adjustment");
       } else {
         // Unique, readable URL: /products/example-dress
         const base = slugify(data.name) || "piece";
@@ -123,7 +134,7 @@ export async function saveProductAction(_: FormState, formData: FormData): Promi
         for (let n = 2; (await tx.select({ id: products.id }).from(products).where(eq(products.slug, slug))).length; n++) slug = `${base}-${n}`;
         const [row] = await tx.insert(products).values({ ...values, slug, stock: 0 }).returning({ id: products.id });
         pid = row.id;
-        await setStock(tx, pid, data.stock, "initial");
+        await setSizeStock(tx, pid, sizeRows, "initial");
       }
       const existing = await tx.select({ url: productImages.url }).from(productImages).where(eq(productImages.productId, pid));
       removed = existing.map((e) => e.url).filter((url) => !images.data.some((i) => i.url === url));
@@ -160,16 +171,22 @@ export async function deleteProductAction(formData: FormData) {
   redirect("/admin/products?deleted=1");
 }
 
+/** Set the pieces on hand for each size, straight from the product list. */
 export async function quickStockAction(_: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
-  const parsed = z.object({ id: z.string().uuid(), stock: intField("Quantity") }).safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Enter a whole number." };
+  const id = z.string().uuid().safeParse(formData.get("id"));
+  const rows = sizeStockSchema.safeParse(safeJson(String(formData.get("sizeStock") ?? "")));
+  if (!id.success || !rows.success) return { ok: false, message: "Enter a whole number for each size." };
   await db.transaction(
     async (tx) => {
-      await setStock(tx, parsed.data.id, parsed.data.stock, "admin_adjustment");
+      const [product] = await tx.select({ sizes: products.sizes, editionSize: products.editionSize }).from(products).where(eq(products.id, id.data));
+      if (!product) return;
+      // Only quantities change here; the list of sizes is edited on the product itself.
+      const quantities = product.sizes.map((size) => ({ size, quantity: rows.data.find((r) => r.size === size)?.quantity ?? 0 }));
+      await setSizeStock(tx, id.data, quantities, "admin_adjustment");
+      const total = quantities.reduce((sum, r) => sum + r.quantity, 0);
       // An edition can never be smaller than what is on the shelf.
-      const [p] = await tx.select({ editionSize: products.editionSize }).from(products).where(eq(products.id, parsed.data.id));
-      if (p && p.editionSize < parsed.data.stock) await tx.update(products).set({ editionSize: parsed.data.stock }).where(eq(products.id, parsed.data.id));
+      if (product.editionSize < total) await tx.update(products).set({ editionSize: total }).where(eq(products.id, id.data));
     },
     { behavior: "immediate" },
   );

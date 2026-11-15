@@ -195,42 +195,47 @@ async function adminLogin(page) {
   });
 
   /* ─────────────────────────────────────────────────────────────── */
-  await section("3. Overselling is impossible: two customers, two pieces", async () => {
+  await section("3. Per-size stock and overselling: two customers, one M and one S", async () => {
     const slug = "aburi-column-dress";
     const a = watch(await (await browser.newContext(desktop)).newPage());
     const b = watch(await (await browser.newContext(desktop)).newPage());
-    check((await availableOn(a, slug)) === 2, "two pieces available");
-    await addToBag(a, slug, "S", 2);
+    check((await availableOn(a, slug)) === 2, "total shows 2 (1 × S + 1 × M)");
+    check(await a.locator('input[name="size"][value="L"]').isDisabled(), "a size with no pieces (L) cannot be selected");
+    check(!(await a.locator('input[name="size"][value="M"]').isDisabled()), "a size with pieces (M) can be selected");
+    await addToBag(a, slug, "M", 1);
     await a.getByRole("heading", { name: "Added to your bag" }).waitFor();
     await addToBag(b, slug, "M", 1);
     await b.getByRole("heading", { name: "Added to your bag" }).waitFor();
 
-    await addToBag(a, slug, "L", 1);
+    await addToBag(a, slug, "M", 1);
     await a.locator("p[role=alert]").waitFor();
-    check(/already have|more/.test(await a.locator("p[role=alert]").innerText()), "cannot add more to the bag than exist");
+    check(/already have the last/.test(await a.locator("p[role=alert]").innerText()), "cannot add more of a size than exist");
 
     await fillCheckout(a, { email: `first-${stamp}@example.com` });
-    await goToPayment(a); // customer A is now on the payment page holding both pieces
+    await goToPayment(a); // customer A is now on the payment page holding the only M
 
-    check((await availableOn(b, slug)) === 0, "other customers see it as unavailable while A pays");
+    check((await availableOn(b, slug)) === 1, "while A pays, the total drops to 1 (the S)");
+    check(await b.locator('input[name="size"][value="M"]').isDisabled(), "…and M shows as sold out to everyone else");
     await b.goto(`${BASE}/cart`, { waitUntil: "networkidle" });
-    check(await seen(b.getByText(/Sold out — please remove/)), "customer B's cart flags the piece");
+    check(await seen(b.getByText(/Size M sold out — please remove/)), "customer B's cart flags the size");
     check(await b.getByRole("button", { name: "Update your bag to continue" }).isDisabled(), "customer B cannot proceed to checkout");
 
     await a.getByTestId("sim-cancel").click(); // A abandons payment
     await a.waitForURL("**/checkout?payment=cancelled");
     check(await seen(a.getByText(/no money has been taken/)), "cancelled payment is explained, bag kept");
-    check((await availableOn(b, slug)) === 2, "pieces are released as soon as A returns without paying");
+    check((await availableOn(b, slug)) === 2, "the M is released as soon as A returns without paying");
 
     await fillCheckout(b, { email: `second-${stamp}@example.com` });
     await goToPayment(b);
     await b.getByTestId("sim-pay").click();
     await b.waitForURL("**/order/**");
-    check((await availableOn(b, slug)) === 1, "B's purchase leaves exactly one");
+    check((await availableOn(b, slug)) === 1, "B's purchase leaves a total of 1");
+    check(await b.locator('input[name="size"][value="M"]').isDisabled(), "M is now sold out");
+    check(!(await b.locator('input[name="size"][value="S"]').isDisabled()), "S is still for sale");
 
-    await fillCheckout(a, { email: `first-${stamp}@example.com` }).catch(() => {});
-    check(a.url().endsWith("/cart"), "A (still wanting 2) is sent back to the cart, not to payment");
-    check(await seen(a.getByText(/Only 1 now available/)), "A is told only one is left");
+    await a.goto(`${BASE}/checkout`, { waitUntil: "networkidle" });
+    check(a.url().endsWith("/cart"), "A (still wanting the M) is sent back to the cart, not to payment");
+    check(await seen(a.getByText(/Size M sold out — please remove/)), "A is told the M has gone");
   });
 
   /* ─────────────────────────────────────────────────────────────── */
@@ -335,8 +340,11 @@ async function adminLogin(page) {
     await page.getByLabel("Price (GH₵)").fill("2,500");
     await page.locator("#f-categoryId").selectOption({ label: "Dresses" });
     await page.getByLabel("SKU").fill(`KMS-TEST-${stamp}`);
-    await page.getByLabel("Available quantity").fill("8");
-    await page.locator("#f-sizes").fill("XS, S, M, L");
+    await page.getByRole("button", { name: "Remove size XL" }).click();
+    await page.getByLabel("Quantity for size S").fill("3");
+    await page.getByLabel("Quantity for size M").fill("3");
+    await page.getByLabel("Quantity for size L").fill("2");
+    check((await page.getByTestId("stock-total").innerText()) === "8", "admin form adds the sizes up (3 + 3 + 2 = 8)");
     await page.getByLabel("Colour 1 name").fill("Terracotta");
     await page.locator("#f-fabric").fill("Deadstock cotton");
     await page.locator("#image-upload").setInputFiles(imagePath);
@@ -356,7 +364,8 @@ async function adminLogin(page) {
     check(await seen(shopper.getByRole("heading", { name: `Example Dress ${stamp}` })), "…and under New Arrivals");
     await shopper.goto(`${BASE}/shop?q=${stamp}`, { waitUntil: "networkidle" });
     check(await seen(shopper.getByRole("heading", { name: `Example Dress ${stamp}` })), "…and in search");
-    check((await availableOn(shopper, slug)) === 8, "storefront shows the admin's quantity (8)");
+    check((await availableOn(shopper, slug)) === 8, "storefront shows the total of the sizes (8)");
+    check(await shopper.locator('input[name="size"][value="XS"]').isDisabled(), "a size entered as 0 (XS) is shown as sold out");
     const img = shopper.locator('img[alt="Example dress, front view"]').first();
     check((await img.count()) === 1 && (await img.evaluate((el) => el.complete && el.naturalWidth > 0)), "uploaded photograph replaces the placeholder");
     check((await shopper.locator("text=/GH₵2,500/").count()) > 0, "price is shown as entered");
@@ -364,10 +373,15 @@ async function adminLogin(page) {
 
     // Inventory edit from the product list.
     await page.goto(`${BASE}/admin/products?q=${stamp}`, { waitUntil: "networkidle" });
-    await page.getByLabel(`Available quantity for Example Dress ${stamp}`).fill("0");
-    await page.getByRole("button", { name: "Set" }).click();
+    await page.getByLabel(`Example Dress ${stamp} — size M`).fill("1");
+    await page.getByRole("button", { name: `Save quantities for Example Dress ${stamp}` }).click();
     await page.getByText("Saved").waitFor();
-    check((await availableOn(shopper, slug)) === 0, "setting quantity to 0 makes it Out of Stock on the storefront");
+    check((await availableOn(shopper, slug)) === 6, "changing one size in the product list updates the total (3 + 1 + 2 = 6)");
+    await page.goto(`${BASE}/admin/products?q=${stamp}`, { waitUntil: "networkidle" });
+    for (const size of ["S", "M", "L"]) await page.getByLabel(`Example Dress ${stamp} — size ${size}`).fill("0");
+    await page.getByRole("button", { name: `Save quantities for Example Dress ${stamp}` }).click();
+    await page.getByText("Saved").waitFor();
+    check((await availableOn(shopper, slug)) === 0, "setting every size to 0 makes it Out of Stock on the storefront");
     await page.goto(`${BASE}/admin/products?filter=out`, { waitUntil: "networkidle" });
     check(await seen(page.getByText(`Example Dress ${stamp}`)), "admin “Sold out” filter lists it");
 
@@ -445,7 +459,7 @@ async function adminLogin(page) {
   await section("8. Every internal link resolves; SEO basics present", async () => {
     const page = watch(await (await browser.newContext(desktop)).newPage());
     const seen = new Set();
-    const queue = ["/", "/shop", "/about", "/contact", "/shipping", "/returns", "/size-guide", "/privacy", "/terms", "/cart", "/wishlist", "/account/login", "/account/register", "/account/forgot", "/products/labadi-wrap-dress", "/products/osu-slip-dress"];
+    const queue = ["/", "/shop", "/about", "/contact", "/shipping", "/returns", "/size-guide", "/privacy", "/terms", "/cart", "/wishlist", "/account/login", "/account/register", "/account/forgot", "/products/labadi-wrap-dress", "/products/osu-slip-dress", "/products/dodowa-batwing-jacket"];
     const broken = [];
     while (queue.length) {
       const url = queue.shift();
