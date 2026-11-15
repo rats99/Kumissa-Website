@@ -30,8 +30,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <aside className="border-b border-line bg-indigo-900 text-paper lg:sticky lg:top-0 lg:h-dvh lg:border-b-0">
         <div className="flex h-full flex-col lg:py-7">
           <div className="flex items-center justify-between px-5 py-4 lg:block lg:px-7 lg:py-0">
-            <Link href="/admin" className="font-display text-xl tracking-[0.25em]">
-              KUMISSA
+            <Link href="/admin" aria-label="Kumissa admin">
+              <span className="logo h-10 lg:h-14" />
             </Link>
             <p className="eyebrow text-paper/60 lg:mt-1">Admin</p>
           </div>

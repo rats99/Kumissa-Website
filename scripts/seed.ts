@@ -35,7 +35,9 @@ const SHIPPING = [
 
 const C = {
   terracotta: { name: "Terracotta", hex: "#B4532D" },
-  cobalt: { name: "Cobalt", hex: "#2A49A0" },
+  cobalt: { name: "Cobalt", hex: "#1B34C9" },
+  denim: { name: "Indigo Denim", hex: "#1F2A47" },
+  violet: { name: "Midnight Violet", hex: "#3A2B7C" },
   indigo: { name: "Indigo", hex: "#1D2C5E" },
   ivory: { name: "Ivory", hex: "#EFE7D8" },
   sand: { name: "Sand", hex: "#D4BF9E" },
@@ -65,6 +67,18 @@ type Seed = {
 };
 
 const PRODUCTS: Seed[] = [
+  { name: "Ho Eyelet Maxi Dress", cat: "dresses", code: "DR", style: "dress-maxi", price: 2900, colours: [C.denim], fabric: "Deadstock indigo denim — 100% cotton", care: CARE.cotton, edition: 10, stock: 6, isNew: true, featured: true,
+    description: "A sleeveless denim dress with a sculpted bodice and a skirt that sweeps to the floor. Contrast topstitching follows every panel, and polished eyelets are set by hand through the hem.",
+    details: ["Fitted, panelled bodice with a sweetheart seam", "Two-way zip at centre front", "Side seam pockets", "Full-length, flared skirt", "Hand-set metal eyelets"] },
+  { name: "Dodowa Batwing Jacket", cat: "outerwear", code: "OW", style: "top-batwing", price: 2250, colours: [C.cobalt], fabric: "Deadstock duchess satin — 100% polyester", care: CARE.silk, edition: 8, stock: 4, isNew: true, featured: true,
+    description: "A cropped zip jacket with a deep batwing sleeve that falls like a cape and gathers into a narrow cuff. In a cobalt satin with real weight and a quiet shine.",
+    details: ["Stand collar with a two-way zip", "Batwing sleeve gathered into an elasticated cuff", "Elasticated hem, cropped at the waist", "Unlined"] },
+  { name: "Legon Bubble Skirt", cat: "skirts", code: "SK", style: "skirt-bubble", price: 1450, colours: [C.violet], fabric: "Deadstock two-tone jacquard — 62% polyester, 38% viscose", care: CARE.suiting, edition: 8, stock: 5, isNew: true,
+    description: "A short bubble skirt set into a deep, shaped yoke. The jacquard shifts between blue and violet as it moves; there were eleven metres of it.",
+    details: ["Deep V-shaped yoke at the waist", "Gathered bubble hem, fully lined", "Concealed back zip", "Sits above the knee"] },
+  { name: "Kpando Waistcoat & Palazzo Set", cat: "sets", code: "ST", style: "set-palazzo", price: 2850, colours: [C.terracotta, C.denim], fabric: "Deadstock linen — 100% linen", care: CARE.linen, edition: 8, stock: 5, featured: true,
+    description: "A close-cut waistcoat with a peplum back and a palazzo trouser with a very full, floor-length leg. Cut from a single lot of washed linen.",
+    details: ["Set of two: waistcoat and trouser", "Waistcoat with V neck and peplum back", "High-rise trouser with an extra-wide leg", "Side seam pockets"] },
   { name: "Labadi Wrap Dress", cat: "dresses", code: "DR", style: "dress-wrap", price: 2450, colours: [C.cobalt], fabric: "Deadstock cotton sateen — 97% cotton, 3% elastane", care: CARE.cotton, edition: 12, stock: 5, isNew: true, featured: true,
     description: "A true wrap dress with a deep V neckline, a defined waist and a skirt that opens as you walk. Cut from a single roll of cobalt cotton sateen with a soft, dry lustre.",
     details: ["True wrap with internal tie and side fastening", "Elbow-length sleeves with turned cuffs", "Midi length; falls mid-calf on most heights", "Unlined; opaque", "Model reference: size S, 176 cm"] },

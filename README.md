@@ -16,7 +16,7 @@ npm run setup
 npm run dev
 ```
 
-`npm run setup` creates the database, the shipping methods, an admin account and 24 placeholder products.
+`npm run setup` creates the database, the shipping methods, an admin account and 28 placeholder products.
 The site is then at <http://localhost:3000> and the admin at <http://localhost:3000/admin>.
 
 Development admin login: `admin@kumissa.com` / `kumissa-admin` (set `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`
@@ -111,7 +111,7 @@ itself is refunded from the Paystack dashboard.
 
 ### Replacing the placeholders
 
-- **Products** — Admin → Products. Edit or delete the 24 demo pieces, or start clean with `npm run db:reset` followed by
+- **Products** — Admin → Products. Edit or delete the 28 demo pieces, or start clean with `npm run db:reset` followed by
   `npm run db:migrate && npm run db:seed -- --no-demo`.
 - **Product photographs** — upload on each product (portrait, ideally 4:5). Until a product has a photo it shows an
   illustrated plate; the plate disappears as soon as an image is uploaded.

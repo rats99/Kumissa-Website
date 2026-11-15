@@ -30,7 +30,7 @@ export default async function HomePage() {
   return (
     <>
       {/* ── Hero ── */}
-      <section className="grid lg:min-h-[calc(100svh-10.25rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <section className="grid lg:min-h-[calc(100svh-11.25rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="order-2 flex flex-col justify-center px-5 py-12 md:px-10 lg:order-1 lg:py-16 xl:pl-16 xl:pr-12">
           <p className="eyebrow animate-fade-up text-stone">Womenswear · Accra · Limited editions</p>
           <h1 className="display mt-6 animate-fade-up text-[clamp(3rem,6.6vw,6.75rem)] [animation-delay:80ms]">
@@ -59,11 +59,11 @@ export default async function HomePage() {
             />
           </div>
           {inset && (
-            <div className="absolute -left-16 bottom-14 hidden aspect-[4/5] w-[15rem] overflow-hidden border-[10px] border-bone bg-indigo-800 lg:block xl:w-[17rem]">
+            <div className="absolute -left-16 bottom-14 hidden aspect-[4/5] w-[15rem] overflow-hidden border-[10px] border-bone bg-sand lg:block xl:w-[17rem]">
               <EditorialMedia
                 slot="home-hero-inset"
                 sizes="280px"
-                fallback={<ProductMedia product={inset} sizes="280px" backdrop="indigo" />}
+                fallback={<ProductMedia product={inset} sizes="280px" backdrop="sand" />}
               />
             </div>
           )}

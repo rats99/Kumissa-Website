@@ -72,9 +72,9 @@ export async function SiteFooter() {
         </nav>
       </div>
       <div className="container-page" aria-hidden>
-        <p className="select-none border-t border-paper/15 pt-8 text-center font-display text-[19vw] font-light leading-[0.8] tracking-[0.08em] text-paper/[0.07] lg:text-[15rem]">
-          KUMISSA
-        </p>
+        <div className="flex justify-center border-t border-paper/15 py-12 text-paper/90">
+          <span className="logo h-24 md:h-32" />
+        </div>
       </div>
       <div className="container-page flex flex-col gap-4 py-8 text-[0.8125rem] text-paper/60 md:flex-row md:items-center md:justify-between">
         <p>

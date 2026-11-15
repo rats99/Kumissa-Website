@@ -43,7 +43,7 @@ export function HeaderClient({ categories, signedIn, isAdmin }: { categories: Ca
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-bone/95 backdrop-blur-sm">
-      <div className="container-page relative grid h-16 grid-cols-[1fr_auto_1fr] items-center lg:h-[4.5rem]">
+      <div className="container-page relative grid h-16 grid-cols-[1fr_auto_1fr] items-center lg:h-[5.5rem]">
         {/* Left */}
         <div className="flex items-center gap-1">
           <button
@@ -68,8 +68,8 @@ export function HeaderClient({ categories, signedIn, isAdmin }: { categories: Ca
         </div>
 
         {/* Wordmark */}
-        <Link href="/" aria-label="Kumissa — home" className="font-display text-[1.6rem] font-normal tracking-[0.3em] lg:text-[1.9rem]">
-          <span className="-mr-[0.3em] block pl-px">KUMISSA</span>
+        <Link href="/" aria-label="Kumissa — home" className="text-espresso">
+          <span className="logo h-[3.25rem] lg:h-[4.5rem]" />
         </Link>
 
         {/* Right */}

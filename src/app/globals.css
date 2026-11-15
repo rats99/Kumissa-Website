@@ -73,19 +73,20 @@
   /* Blue */
   --color-indigo-50: #e9edf6;
   --color-indigo-100: #cfd8ea;
-  --color-indigo-300: #8ea2cf;
-  --color-indigo-500: #2f4fa3;
-  --color-indigo-600: #233f8a;
-  --color-indigo-800: #182a55;
-  --color-indigo-900: #111d3c;
+  --color-indigo-300: #8fa0e6;
+  --color-indigo-500: #2a45dc;
+  --color-indigo-600: #1b34c9;
+  --color-indigo-800: #1b2752;
+  --color-indigo-900: #131c3b;
 
   /* Neutrals — warm, like unbleached cotton */
-  --color-paper: #fcf9f4;
-  --color-bone: #f5efe6;
-  --color-sand: #ebe2d4;
-  --color-line: #dcd0bf;
-  --color-stone: #6d645a;
-  --color-ink: #1a1a20;
+  --color-paper: #fdf9f3;
+  --color-bone: #f6eee4;
+  --color-sand: #ecdccb;
+  --color-line: #dfccb8;
+  --color-stone: #6f5f52;
+  --color-ink: #2a1408;
+  --color-espresso: #3e1806;
 
   --breakpoint-xs: 26rem;
   --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -353,6 +354,14 @@
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
   }
+}
+
+/* The Kumissa logo, drawn as a mask so it takes the current text colour. */
+@utility logo {
+  display: block;
+  aspect-ratio: 900 / 533;
+  background-color: currentColor;
+  mask: url("/brand/kumissa-logo.png") center / contain no-repeat;
 }
 
 @utility no-scrollbar {
